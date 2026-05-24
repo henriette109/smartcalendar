@@ -4,13 +4,11 @@
 # Avec Python, les class Interfaces peuvent être implémentées comme des classes abstraites
 # heritant de Protocol
 import sqlite3
-from random import randint
-from typing import List, Optional, Protocol
+from typing import Protocol
 
 from Models import EnseignantDTO, EtudiantDTO, UserDTO
 
 
-# Exercice 2
 class DAO:
     def __init__(self, db_path: str = ":memory:"):
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
@@ -23,10 +21,9 @@ class DAO:
         # 1. Création de la table Users sur base de la classe UserDTO
 
         cursor.execute(
-            "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, role TEXT, email TEXT, logedin BOOLEAN)"
+            "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, role TEXT, email TEXT, google_linked BOOLEAN)"
         )
-
-        # 2. Création de la table Etudiant
+       
         # 3. Création de la table Enseignant
         # 4. Création de la table Promotion
         # 5. Création de la table UniteEnseignement
@@ -36,140 +33,383 @@ class DAO:
         # Confirmation des réquêtes dans la transaction
         self.conn.commit()
 
+# Interface DAO
 
 class BaseDAO(Protocol):
-    def get_by_id(self, id) -> DAO: ...
 
-    def get_all(self) -> list[DAO]: ...
+    def get_by_id(self, id):
+        ...
 
-    def save(self, obj) -> int | None: ...
+    def get_all(self):
+        ...
 
-    def update(self, obj) -> int | None: ...
+    def save(self, obj):
+        ...
 
-    def delete(self, obj) -> int | None: ...
+    def delete(self, id):
+        ...
+
+
+# USER DAO
 
 
 class UserDAO(DAO):
-    def __init__(
-        self,
-    ):
-        # Initialisation de la connexion à la base de données
-        super().__init__()
 
-    def get_by_id(self, id: int) -> Optional[UserDTO]:
+    def save(self, user: UserDTO):
+
         cursor = self.conn.cursor()
-        # Requete de récupération d'un utilisateur par son ID
-        cursor.execute("SELECT id, role, email, logedin FROM users WHERE id = ?", (id,))
-        id_user, role, email, logedin = cursor.fetchone()
 
-        if not id_user:
-            return None
-
-        return UserDTO(id_user, role, email, logedin)
-
-    def get_all(self) -> List[UserDTO]:
-        cursor = self.conn.cursor()
-        # Requete de récupération de tous les utilisateurs
-        cursor.execute("SELECT * FROM users")
-
-        return [UserDTO(r[0], r[1], r[2], r[3]) for r in cursor.fetchall()]
-
-    def save(self, user: UserDTO) -> int | None:
-        cursor = self.conn.cursor()
-        auto_id = (
-            user.id_user
-            if user.id_user
-            else (
-                randint(1, 100) + cursor.lastrowid
-                if cursor.lastrowid
-                else randint(1, 100)
-            )
-        )
-        cursor.execute(
-            "INSERT INTO users (id, role, email, logedin) VALUES (?, ?, ?, ?)",
-            (auto_id, user.role, user.email, user.logedin),
-        )
-        self.conn.commit()
-        return cursor.lastrowid
-
-    def update(self, user: UserDTO) -> int | None:
-        cursor = self.conn.cursor()
-        role, email, logedin, id = (
+        cursor.execute("""
+        INSERT INTO users(id_user, role, email, google_linked)
+        VALUES (?, ?, ?, ?)
+        """, (
+            user.id_user,
             user.role,
             user.email,
-            user.logedin,
-            user.id_user,
-        )
-        cursor.execute(
-            "UPDATE users SET role = ? , email = ? , logedin = ? WHERE id = ?",
-            (role, email, logedin, id),
-        )
+            user.google_linked
+        ))
+
         self.conn.commit()
-        return cursor.lastrowid
 
-    def delete(self, user: UserDTO) -> int | None:
+    def get_by_id(self, id_user):
+
         cursor = self.conn.cursor()
-        id = user.id_user
+
         cursor.execute(
-            "DELETE FROM users WHERE id = ?",
-            (id,),
+            "SELECT * FROM users WHERE id_user=?",
+            (id_user,)
         )
+
+        return cursor.fetchone()
+
+    def get_all(self):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("SELECT * FROM users")
+
+        return cursor.fetchall()
+
+    def delete(self, id_user):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute(
+            "DELETE FROM users WHERE id_user=?",
+            (id_user,)
+        )
+
         self.conn.commit()
-        return cursor.lastrowid
 
-    def get_by_email(self, user: UserDTO) -> Optional[UserDTO]:
+    def get_by_email(self, email):
+
         cursor = self.conn.cursor()
-        email = user.email
+
         cursor.execute(
-            "SELECT * FROM users WHERE email = ?",
-            (email,),
+            "SELECT * FROM users WHERE email=?",
+            (email,)
         )
-        result = cursor.fetchone()
-        if result:
-            return UserDTO(result[0], result[1], result[2], result[3])
-        return None
 
+        return cursor.fetchone()
 
-# Exercice 3
-
-
-class EtudiantDAO(DAO):
-    def __init__(self):
-        pass
-
-    def get_by_id(self, id) -> EtudiantDTO: ...
-
-    def get_all(self) -> list[EtudiantDTO]: ...
-
-    def save(self, UserDTO) -> int | None: ...
-
-    def delete(self, id: int) -> int | None: ...
-
-    def get_by_promotion(self, promotion_id) -> list[EtudiantDTO]: ...
-
-
-class EnseignantDAO(DAO):
-    def __init__(self):
-        pass
-
-    def get_by_id(self, id) -> EnseignantDTO: ...
-
-    def get_all(self) -> list[EnseignantDTO]: ...
-
-    def save(self, EnseignantDAO) -> int | None: ...
-
-    def delete(self, id_enseignant) -> int | None: ...
-
-    def get_by_ue(self, ue_id) -> list[EnseignantDTO]: ...
+# PROMOTION DAO
 
 
 class PromotionDAO(DAO):
-    def __init__(self) -> None:
-        pass
+
+    def save(self, promotion: PromotionDTO):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        INSERT INTO promotion
+        VALUES (?, ?, ?)
+        """, (
+            promotion.id_promotion,
+            promotion.nom_promotion,
+            promotion.annee_academique
+        ))
+
+        self.conn.commit()
+
+    def get_by_id(self, id_promotion):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        SELECT * FROM promotion
+        WHERE id_promotion=?
+        """, (id_promotion,))
+
+        return cursor.fetchone()
+
+    def get_all(self):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("SELECT * FROM promotion")
+
+        return cursor.fetchall()
+
+    def delete(self, id_promotion):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        DELETE FROM promotion
+        WHERE id_promotion=?
+        """, (id_promotion,))
+
+        self.conn.commit()
+
+#   # 2. Création de la table Etudiant ETUDIANT DAO
+
+class EtudiantDAO(DAO):
+
+    def save(self, etudiant: EtudiantDTO):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        INSERT INTO etudiant
+        VALUES (?, ?, ?, ?, ?)
+        """, (
+            etudiant.id_etudiant,
+            etudiant.nom,
+            etudiant.prenom,
+            etudiant.email,
+            etudiant.id_promotion
+        ))
+
+        self.conn.commit()
+
+    def get_by_id(self, id_etudiant):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        SELECT * FROM etudiant
+        WHERE id_etudiant=?
+        """, (id_etudiant,))
+
+        return cursor.fetchone()
+
+    def get_all(self):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("SELECT * FROM etudiant")
+
+        return cursor.fetchall()
+
+    def delete(self, id_etudiant):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        DELETE FROM etudiant
+        WHERE id_etudiant=?
+        """, (id_etudiant,))
+
+        self.conn.commit()
+
+    def get_by_promotion(self, id_promotion):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        SELECT * FROM etudiant
+        WHERE id_promotion=?
+        """, (id_promotion,))
+
+        return cursor.fetchall()
+
+# ENSEIGNANT DAO
+
+class EnseignantDAO(DAO):
+
+    def save(self, enseignant: EnseignantDTO):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        INSERT INTO enseignant
+        VALUES (?, ?, ?, ?)
+        """, (
+            enseignant.id_enseignant,
+            enseignant.nom,
+            enseignant.prenom,
+            enseignant.specialite
+        ))
+
+        self.conn.commit()
+
+    def get_by_id(self, id_enseignant):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        SELECT * FROM enseignant
+        WHERE id_enseignant=?
+        """, (id_enseignant,))
+
+        return cursor.fetchone()
+
+    def get_all(self):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("SELECT * FROM enseignant")
+
+        return cursor.fetchall()
+
+    def delete(self, id_enseignant):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        DELETE FROM enseignant
+        WHERE id_enseignant=?
+        """, (id_enseignant,))
+
+        self.conn.commit()
+
+    def get_by_specialite(self, specialite):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        SELECT * FROM enseignant
+        WHERE specialite=?
+        """, (specialite,))
+
+        return cursor.fetchall()
+
+# UE DAO
+
+class UniteEnseignementDAO(DAO):
+
+    def save(self, ue: UniteEnseignementDTO):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        INSERT INTO unite_enseignement
+        VALUES (?, ?, ?)
+        """, (
+            ue.id_ue,
+            ue.nom_ue,
+            ue.credit
+        ))
+
+        self.conn.commit()
+
+    def get_all(self):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("SELECT * FROM unite_enseignement")
+
+        return cursor.fetchall()
+
+# COURS DAO
+
+class CoursDAO(DAO):
+
+    def save(self, cours: CoursDTO):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        INSERT INTO cours
+        VALUES (?, ?, ?, ?)
+        """, (
+            cours.id_cours,
+            cours.titre,
+            cours.id_ue,
+            cours.id_enseignant
+        ))
+
+        self.conn.commit()
+
+    def get_all(self):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("SELECT * FROM cours")
+
+        return cursor.fetchall()
+
+# SEANCE DAO
+
+class SeanceDAO(DAO):
+
+    def save(self, seance: SeanceDTO):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        INSERT INTO seance
+        VALUES (?, ?, ?, ?, ?)
+        """, (
+            seance.id_seance,
+            seance.date,
+            seance.heure,
+            seance.synchro,
+            seance.id_cours
+        ))
+
+        self.conn.commit()
+
+    def get_all(self):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("SELECT * FROM seance")
+
+        return cursor.fetchall()
+
+    def get_by_date(self, date):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        SELECT * FROM seance
+        WHERE date=?
+        """, (date,))
+
+        return cursor.fetchall()
+
+    def update_sync_status(self, id_seance, statut):
+
+        cursor = self.conn.cursor()
+
+        cursor.execute("""
+        UPDATE seance
+        SET synchro=?
+        WHERE id_seance=?
+        """, (
+            statut,
+            id_seance
+        ))
+
+        self.conn.commit()
 
 
-class EventDAO(DAO):
-    def __init__(
-        self,
-    ) -> None:
-        pass
+# EXEMPLE D'UTILISATION
+
+
+if __name__ == "__main__":
+
+    user_dao = UserDAO()
+
+    user = UserDTO(
+        1,
+        "Admin",
+        "admin@gmail.com",
+        True
+    )
+
+    user_dao.save(user)
+
+    print(user_dao.get_all())
